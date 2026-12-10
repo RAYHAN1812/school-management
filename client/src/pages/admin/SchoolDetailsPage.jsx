@@ -1,4 +1,6 @@
 import { useEffect, useState } from 'react';
+import { useSearchParams } from 'react-router-dom';
+import HomepageEditor from './HomepageEditor';
 import { Alert, Button, Card, ConfirmDialog, EmptyState, LoadError, PageHeader, Spinner, Tabs } from '../../components/common/ui';
 import { TextAreaField, TextField } from '../../components/forms/fields';
 import { useAsync } from '../../hooks/useAsync';
@@ -9,6 +11,7 @@ import { ROLES } from '../../utils/roles';
 import { SCHOOL } from '../../config/school';
 
 const SECTIONS = [
+  { value: 'homepage', label: 'Homepage', fields: [] },
   { value: 'identity', label: 'About the School', fields: [
     ['nameBn', 'Bengali school name'], ['aboutUs', 'About Us'], ['introduction', 'School introduction'],
     ['history', 'History and background'], ['educationalPhilosophy', 'Educational philosophy'],
@@ -34,7 +37,18 @@ export default function SchoolDetailsPage() {
   const toast = useToast();
   const canManage = user?.role?.key === ROLES.SUPER_ADMIN;
   const details = useAsync(() => schoolDetailsService.get(), []);
-  const [tab, setTab] = useState('identity');
+  const [searchParams, setSearchParams] = useSearchParams();
+  const requestedTab = searchParams.get('tab');
+  const [tab, setTabState] = useState(
+    SECTIONS.some((item) => item.value === requestedTab) ? requestedTab : 'identity',
+  );
+  const setTab = (value) => {
+    setTabState(value);
+    setSearchParams(value === 'identity' ? {} : { tab: value }, { replace: true });
+  };
+  useEffect(() => {
+    if (requestedTab && requestedTab !== tab && SECTIONS.some((item) => item.value === requestedTab)) setTabState(requestedTab);
+  }, [requestedTab]); // eslint-disable-line react-hooks/exhaustive-deps
   const [values, setValues] = useState({});
   const [saving, setSaving] = useState(false);
   const [removing, setRemoving] = useState(null);
@@ -105,6 +119,17 @@ export default function SchoolDetailsPage() {
       />
       <Tabs tabs={SECTIONS.map(({ value, label }) => ({ value, label }))} value={tab} onChange={setTab} />
 
+      {tab === 'homepage' && (
+        <div className="mt-6">
+          {canManage ? (
+            <HomepageEditor details={details.data} onSaved={() => details.reload()} />
+          ) : (
+            <Alert title="Super Admin only">Only the Super Admin can edit the public homepage.</Alert>
+          )}
+        </div>
+      )}
+
+      {tab !== 'homepage' && (
       <div className="mt-6 grid grid-cols-1 gap-6 lg:grid-cols-3">
         <Card title="Identity" className="lg:col-span-1">
           <div className="space-y-4">
@@ -169,6 +194,7 @@ export default function SchoolDetailsPage() {
           )}
         </Card>
       </div>
+      )}
 
       <GallerySection details={details.data} canManage={canManage} onChanged={() => details.reload()} />
       <ConfirmDialog

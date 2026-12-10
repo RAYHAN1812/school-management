@@ -1,5 +1,6 @@
 import {
   Bus,
+  Globe,
   CalendarCheck,
   CalendarDays,
   ClipboardList,
@@ -42,6 +43,7 @@ const ADMIN_NAV = [
     section: 'Operations',
     items: [
       { to: '/school-details', label: 'School Details', icon: School },
+      { to: '/school-details?tab=homepage', label: 'Homepage editor', icon: Globe, roles: [ROLES.SUPER_ADMIN] },
       { to: '/admin/finance', label: 'Fees & payments', icon: Wallet },
       { to: '/admin/notices', label: 'Notices', icon: Megaphone },
       { to: '/admin/transport', label: 'Transport', icon: Bus },
@@ -116,5 +118,10 @@ export function navFor(roleKey) {
       [ROLES.STUDENT]: STUDENT_NAV,
       [ROLES.PARENT]: PARENT_NAV,
     }[roleKey] ?? [];
-  return [...base, ACCOUNT_NAV];
+  // Items may be limited to some roles with `roles: [...]`.
+  const visible = base.map((group) => ({
+    ...group,
+    items: group.items.filter((item) => !item.roles || item.roles.includes(roleKey)),
+  }));
+  return [...visible, ACCOUNT_NAV];
 }

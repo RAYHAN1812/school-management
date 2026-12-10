@@ -213,6 +213,12 @@ The setup rebuilds a separate `sms_test` database from the migrations and seeds 
 
 CI (`.github/workflows/ci.yml`) runs the tests and the client build on every push and pull request.
 
+## Editing the public homepage
+
+Sign in as the **Super Admin** and open **Homepage editor** in the sidebar (School Details → Homepage tab). Every piece of homepage text can be changed there: the top menu links, the banner headline, badge, buttons and tagline, the stage strip, each section's headings and descriptions, the academic stage cards, the "Why choose us" reasons, contact details, and the footer. Lists can be added to, reordered and removed, and each section can be hidden. Empty fields fall back to the original wording, and **Reset to default text** restores everything.
+
+Longer content stays in the other School Details tabs (About, Academic Information, Activities & Events, Awards), with the logo, cover photo and gallery in the panels on that page. Nothing is shown publicly until **Published** is ticked. Uploaded images go to Supabase Storage when `SUPABASE_SERVICE_ROLE_KEY` is set; otherwise they are stored in the database (`site_assets` table), so uploads work either way.
+
 ## Deployment
 
 Database and file storage are on **Supabase**; the app (static client + Express API as a serverless function) deploys to **Vercel** and/or **Netlify** straight from this repo. Both hosts serve the API on the same origin under `/api`, so the httpOnly auth cookie stays first-party.

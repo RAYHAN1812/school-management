@@ -20,16 +20,16 @@ import {
 import { useEffect, useMemo, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { SCHOOL } from '../../config/school';
+import { mergeHomepage } from '../../config/homepage';
 import { publicSchoolImageUrl, publicSchoolService } from '../../services/public-school.service';
 
-const NAV_ITEMS = [
-  ['About Us', 'about'],
-  ['Academics', 'academics'],
-  ['Activities', 'activities'],
-  ['Achievements', 'achievements'],
-  ['Gallery', 'gallery'],
-  ['Contact', 'contact'],
-];
+// A nav target is a section id on this page, or a full URL / app path.
+function navHref(target) {
+  const value = String(target || '').trim();
+  if (/^(https?:|mailto:|tel:|\/)/i.test(value)) return value;
+  return `#${value.replace(/^#/, '') || 'home'}`;
+}
+const isExternal = (href) => /^https?:/i.test(href);
 
 const ACADEMIC_FIELDS = [
   ['Academic programmes', 'academicPrograms'],
@@ -153,7 +153,9 @@ export default function SchoolLandingPage() {
   }, [selectedImage]);
 
   const details = data?.details ?? {};
-  const schoolName = data?.school?.name || SCHOOL.name;
+  const hp = useMemo(() => mergeHomepage(details.homepage), [details.homepage]);
+  const NAV_ITEMS = hp.nav.items.filter((item) => item?.label).map((item) => [item.label, item.target]);
+  const schoolName = hp.identity.schoolName || data?.school?.name || SCHOOL.name;
   const bengaliName = details.nameBn || SCHOOL.nameBn;
   const gallery = useMemo(() => {
     const images = [
@@ -184,7 +186,7 @@ export default function SchoolLandingPage() {
   );
   const visibleGallery = category === 'All' ? gallery : gallery.filter((image) => image.category === category);
   const heroImage = details.coverUrl || gallery[0]?.imageUrl || data?.albums?.find((album) => album.coverUrl)?.coverUrl;
-  const intro = details.introduction || details.aboutUs || SCHOOL.description;
+  const intro = hp.hero.introduction || details.introduction || details.aboutUs || SCHOOL.description;
   const aboutFields = [
     ['Our history', details.history, CalendarDays],
     ['Mission', details.mission, Sparkles],
@@ -199,10 +201,14 @@ export default function SchoolLandingPage() {
   const achievements = contentLines(details.achievements);
   const awards = contentLines(details.awards);
   const notices = data?.notices ?? [];
+  const address = hp.contact.address || data?.school?.address;
+  const phone = hp.contact.phone || data?.school?.phone;
+  const email = hp.contact.email || data?.school?.email;
+  const website = hp.contact.website || SCHOOL.website;
   const contact = [
-    data?.school?.address && { icon: MapPin, label: 'Address', value: data.school.address },
-    data?.school?.phone && { icon: Phone, label: 'Phone', value: data.school.phone, href: `tel:${data.school.phone}` },
-    data?.school?.email && { icon: Mail, label: 'Email', value: data.school.email, href: `mailto:${data.school.email}` },
+    address && { icon: MapPin, label: 'Address', value: address, href: hp.contact.mapUrl || undefined },
+    phone && { icon: Phone, label: 'Phone', value: phone, href: `tel:${phone.replace(/\s+/g, '')}` },
+    email && { icon: Mail, label: 'Email', value: email, href: `mailto:${email}` },
   ].filter(Boolean);
 
   return (
@@ -221,15 +227,18 @@ export default function SchoolLandingPage() {
           </a>
 
           <nav className="hidden items-center gap-6 lg:flex" aria-label="Main navigation">
-            <a className="text-sm font-medium text-slate-600 hover:text-brand-800" href="#home">Home</a>
-            {NAV_ITEMS.map(([label, id]) => (
-              <a key={id} className="text-sm font-medium text-slate-600 hover:text-brand-800" href={`#${id}`}>{label}</a>
-            ))}
+            <a className="text-sm font-medium text-slate-600 hover:text-brand-800" href="#home">{hp.nav.homeLabel}</a>
+            {NAV_ITEMS.map(([label, target], index) => {
+              const href = navHref(target);
+              return (
+                <a key={`${label}-${index}`} className="text-sm font-medium text-slate-600 hover:text-brand-800" href={href} {...(isExternal(href) ? { target: '_blank', rel: 'noreferrer' } : {})}>{label}</a>
+              );
+            })}
           </nav>
 
           <div className="flex shrink-0 items-center gap-2">
             <Link to="/login" className="inline-flex rounded-lg bg-brand-900 px-3 py-2 text-xs font-semibold text-white transition hover:bg-brand-800 sm:px-4 sm:py-2.5 sm:text-sm">
-              Login
+              {hp.nav.loginLabel}
             </Link>
             <button
               type="button"
@@ -246,13 +255,13 @@ export default function SchoolLandingPage() {
         {menuOpen && (
           <nav id="mobile-navigation" className="border-t border-slate-100 bg-white px-4 py-3 lg:hidden" aria-label="Mobile navigation">
             <div className="mx-auto grid max-w-7xl grid-cols-2 gap-1">
-              {[['Home', 'home'], ...NAV_ITEMS].map(([label, id]) => (
-                <a key={id} href={`#${id}`} onClick={() => setMenuOpen(false)} className="rounded-lg px-3 py-2.5 text-sm font-medium text-slate-700 hover:bg-slate-50">
+              {[[hp.nav.homeLabel, 'home'], ...NAV_ITEMS].map(([label, target], index) => (
+                <a key={`${label}-${index}`} href={navHref(target)} onClick={() => setMenuOpen(false)} className="rounded-lg px-3 py-2.5 text-sm font-medium text-slate-700 hover:bg-slate-50">
                   {label}
                 </a>
               ))}
               <Link to="/login" onClick={() => setMenuOpen(false)} className="col-span-2 mt-1 rounded-lg bg-brand-900 px-3 py-2.5 text-center text-sm font-semibold text-white">
-                Login to Portal
+                {hp.hero.secondaryCtaLabel}
               </Link>
             </div>
           </nav>
@@ -266,25 +275,25 @@ export default function SchoolLandingPage() {
             <div className="max-w-2xl">
               <div className="mb-6 inline-flex items-center gap-2 rounded-full border border-white/15 bg-white/5 px-3 py-1.5 text-xs font-medium text-emerald-100">
                 <span className="h-2 w-2 rounded-full bg-amber-400" />
-                Play Group to Class 10
+                {hp.hero.badge}
               </div>
               <h1 className="text-4xl font-semibold leading-[1.12] tracking-tight text-white sm:text-5xl lg:text-6xl">
-                Learning with purpose.
-                <span className="mt-2 block text-amber-300">Growing with values.</span>
+                {hp.hero.titleLine1}
+                <span className="mt-2 block text-amber-300">{hp.hero.titleLine2}</span>
               </h1>
               <p lang="bn" className="mt-4 text-xl font-medium text-white/90 sm:text-2xl">{bengaliName}</p>
               <p className="mt-5 max-w-xl text-base leading-7 text-slate-300 sm:text-lg">{intro}</p>
-              <p className="mt-3 text-sm font-medium text-emerald-100">Academics · Moral values · Sports · Creativity</p>
+              <p className="mt-3 text-sm font-medium text-emerald-100">{hp.hero.tagline}</p>
               <div className="mt-8 flex flex-wrap gap-3">
                 <a href="#about" className="inline-flex items-center gap-2 rounded-lg bg-amber-400 px-5 py-3 text-sm font-bold text-slate-950 transition hover:bg-amber-300">
-                  Explore our school <ArrowRight className="h-4 w-4" aria-hidden="true" />
+                  {hp.hero.primaryCtaLabel} <ArrowRight className="h-4 w-4" aria-hidden="true" />
                 </a>
                 <Link to="/login" className="inline-flex items-center gap-2 rounded-lg border border-white/25 px-5 py-3 text-sm font-semibold text-white transition hover:bg-white/10">
-                  Login to portal <ArrowUpRight className="h-4 w-4" aria-hidden="true" />
+                  {hp.hero.secondaryCtaLabel} <ArrowUpRight className="h-4 w-4" aria-hidden="true" />
                 </Link>
               </div>
               <a href="#about" className="mt-10 inline-flex items-center gap-2 text-sm text-slate-400 hover:text-white">
-                Discover Ratonpur Central School <ChevronDown className="h-4 w-4" aria-hidden="true" />
+                {hp.hero.scrollLabel} <ChevronDown className="h-4 w-4" aria-hidden="true" />
               </a>
             </div>
 
@@ -306,7 +315,7 @@ export default function SchoolLandingPage() {
                       <GraduationCap className="h-12 w-12" aria-hidden="true" />
                     </span>
                     <p className="mt-6 text-lg font-semibold text-white">{schoolName}</p>
-                    <p className="mt-2 max-w-xs text-sm leading-6 text-slate-300">School photographs will appear here when published by the school.</p>
+                    <p className="mt-2 max-w-xs text-sm leading-6 text-slate-300">{hp.hero.noImageText}</p>
                   </div>
                 )}
                 <div className="absolute inset-x-0 bottom-0 bg-gradient-to-t from-slate-950/85 to-transparent px-6 pb-6 pt-16">
@@ -319,28 +328,26 @@ export default function SchoolLandingPage() {
                   <BookOpen className="h-5 w-5" aria-hidden="true" />
                 </span>
                 <span>
-                  <span className="block text-xs text-slate-500">A school for</span>
-                  <span className="block text-sm font-semibold text-slate-900">Play Group to Class 10</span>
+                  <span className="block text-xs text-slate-500">{hp.hero.cardEyebrow}</span>
+                  <span className="block text-sm font-semibold text-slate-900">{hp.hero.cardTitle}</span>
                 </span>
               </div>
             </div>
           </div>
         </section>
 
+        {hp.stages.visible && hp.stages.items.length > 0 && (
         <section className="border-b border-slate-100 bg-white">
-          <div className="mx-auto grid max-w-7xl grid-cols-1 divide-y divide-slate-100 px-4 sm:grid-cols-3 sm:divide-x sm:divide-y-0 sm:px-6 lg:px-8">
-            {[
-              ['Early Years', 'Play Group · Nursery · KG'],
-              ['Primary', 'Classes 1–5'],
-              ['Secondary', 'Classes 6–10'],
-            ].map(([label, value]) => (
-              <div key={label} className="py-5 text-center sm:px-6 sm:py-6">
-                <p className="text-xs font-bold uppercase tracking-[0.18em] text-brand-700">{label}</p>
-                <p className="mt-1.5 text-sm font-semibold text-slate-800">{value}</p>
+          <div className={`mx-auto grid max-w-7xl grid-cols-1 divide-y divide-slate-100 px-4 sm:divide-x sm:divide-y-0 sm:px-6 lg:px-8 ${['sm:grid-cols-1', 'sm:grid-cols-2', 'sm:grid-cols-3', 'sm:grid-cols-4'][Math.min(hp.stages.items.length, 4) - 1]}`}>
+            {hp.stages.items.map((item, index) => (
+              <div key={`${item.label}-${index}`} className="py-5 text-center sm:px-6 sm:py-6">
+                <p className="text-xs font-bold uppercase tracking-[0.18em] text-brand-700">{item.label}</p>
+                <p className="mt-1.5 text-sm font-semibold text-slate-800">{item.value}</p>
               </div>
             ))}
           </div>
         </section>
+        )}
 
         {error && (
           <div className="mx-auto mt-6 flex max-w-7xl flex-col gap-3 rounded-xl border border-amber-200 bg-amber-50 p-4 text-sm text-amber-900 sm:flex-row sm:items-center sm:justify-between">
@@ -349,17 +356,18 @@ export default function SchoolLandingPage() {
           </div>
         )}
 
+        {hp.about.visible && (
         <section id="about" className="mx-auto max-w-7xl px-4 py-20 sm:px-6 lg:px-8 lg:py-24">
           <div className="grid gap-10 lg:grid-cols-[0.85fr_1.15fr]">
             <div>
               <SectionHeading
-                eyebrow="About our school"
-                title="A place to learn and grow"
+                eyebrow={hp.about.eyebrow}
+                title={hp.about.title}
                 description={details.aboutUs || details.introduction || SCHOOL.description}
               />
               <p className="max-w-xl whitespace-pre-line text-sm leading-7 text-slate-600">{details.introduction && details.aboutUs ? details.introduction : ''}</p>
               {!hasAboutDetails && !loading && (
-                <p className="mt-5 text-sm text-slate-500">More information about the school will be shared here when it is published.</p>
+                <p className="mt-5 text-sm text-slate-500">{hp.about.emptyText}</p>
               )}
             </div>
             <div className="grid gap-4 sm:grid-cols-2">
@@ -369,21 +377,20 @@ export default function SchoolLandingPage() {
             </div>
           </div>
         </section>
+        )}
 
+        {hp.academics.visible && (
         <section id="academics" className="bg-slate-50">
           <div className="mx-auto max-w-7xl px-4 py-20 sm:px-6 lg:px-8 lg:py-24">
             <SectionHeading
-              eyebrow="Academics"
-              title="Learning at every stage"
-              description="From the early years through secondary school, the academic programme is shaped around the information shared by the school."
+              eyebrow={hp.academics.eyebrow}
+              title={hp.academics.title}
+              description={hp.academics.description}
             />
+            {hp.academics.stageCards.length > 0 && (
             <div className="mb-8 grid gap-4 md:grid-cols-3">
-              {[
-                ['Early Years', 'Play Group, Nursery and KG', 'A welcoming start to the school journey.'],
-                ['Primary', 'Classes 1–5', 'Building strong foundations for learning.'],
-                ['Secondary', 'Classes 6–10', 'Continuing academic development through Class 10.'],
-              ].map(([title, range, text]) => (
-                <article key={title} className="rounded-2xl border border-slate-200 bg-white p-6">
+              {hp.academics.stageCards.map(({ title, range, text }, index) => (
+                <article key={`${title}-${index}`} className="rounded-2xl border border-slate-200 bg-white p-6">
                   <span className="flex h-11 w-11 items-center justify-center rounded-xl bg-brand-50 text-brand-800">
                     <BookOpen className="h-5 w-5" aria-hidden="true" />
                   </span>
@@ -393,6 +400,7 @@ export default function SchoolLandingPage() {
                 </article>
               ))}
             </div>
+            )}
             <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
               {ACADEMIC_FIELDS.map(([title, key]) => (
                 <ContentBlock key={key} title={title} value={details[key]} icon={CalendarDays} />
@@ -402,16 +410,18 @@ export default function SchoolLandingPage() {
               )}
             </div>
             {!loading && !ACADEMIC_FIELDS.some(([, key]) => contentLines(details[key]).length) && !contentLines(details.educationLevels).length && (
-              <p className="mt-5 text-sm text-slate-500">Additional academic information will be added when published by the school.</p>
+              <p className="mt-5 text-sm text-slate-500">{hp.academics.emptyText}</p>
             )}
           </div>
         </section>
+        )}
 
+        {hp.activities.visible && (
         <section id="activities" className="mx-auto max-w-7xl px-4 py-20 sm:px-6 lg:px-8 lg:py-24">
           <SectionHeading
-            eyebrow="Beyond the classroom"
-            title="Activities and events"
-            description="Published school activities and event photographs are shared here."
+            eyebrow={hp.activities.eyebrow}
+            title={hp.activities.title}
+            description={hp.activities.description}
           />
           {activities.length ? (
             <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
@@ -426,24 +436,26 @@ export default function SchoolLandingPage() {
             </div>
           ) : (
             <p className="rounded-xl border border-dashed border-slate-300 bg-slate-50 p-6 text-sm text-slate-600">
-              School activities will appear here after they are added to the published school information.
+              {hp.activities.emptyText}
             </p>
           )}
         </section>
+        )}
 
+        {hp.achievements.visible && (
         <section id="achievements" className="bg-brand-950">
           <div className="mx-auto max-w-7xl px-4 py-20 sm:px-6 lg:px-8 lg:py-24">
             <SectionHeading
-              eyebrow="Achievements"
-              title="Recognising progress"
-              description="Only achievements and awards published by the school are shown."
+              eyebrow={hp.achievements.eyebrow}
+              title={hp.achievements.title}
+              description={hp.achievements.description}
               light
             />
             {achievements.length || awards.length ? (
               <div className="grid gap-5 md:grid-cols-2">
                 {achievements.length > 0 && (
                   <div className="rounded-2xl border border-white/10 bg-white/5 p-6">
-                    <h3 className="flex items-center gap-2 font-semibold text-white"><Trophy className="h-5 w-5 text-amber-300" /> Achievements</h3>
+                    <h3 className="flex items-center gap-2 font-semibold text-white"><Trophy className="h-5 w-5 text-amber-300" /> {hp.achievements.achievementsHeading}</h3>
                     <ul className="mt-4 space-y-3">
                       {achievements.map((item, index) => <li key={index} className="flex gap-3 text-sm leading-6 text-slate-200"><Check className="mt-1 h-4 w-4 shrink-0 text-emerald-300" />{item}</li>)}
                     </ul>
@@ -451,7 +463,7 @@ export default function SchoolLandingPage() {
                 )}
                 {awards.length > 0 && (
                   <div className="rounded-2xl border border-white/10 bg-white/5 p-6">
-                    <h3 className="flex items-center gap-2 font-semibold text-white"><Trophy className="h-5 w-5 text-amber-300" /> Awards and recognition</h3>
+                    <h3 className="flex items-center gap-2 font-semibold text-white"><Trophy className="h-5 w-5 text-amber-300" /> {hp.achievements.awardsHeading}</h3>
                     <ul className="mt-4 space-y-3">
                       {awards.map((item, index) => <li key={index} className="flex gap-3 text-sm leading-6 text-slate-200"><Check className="mt-1 h-4 w-4 shrink-0 text-emerald-300" />{item}</li>)}
                     </ul>
@@ -460,17 +472,19 @@ export default function SchoolLandingPage() {
               </div>
             ) : (
               <p className="rounded-xl border border-dashed border-white/20 bg-white/5 p-6 text-sm text-slate-300">
-                Achievements and awards will be displayed here when verified information is published.
+                {hp.achievements.emptyText}
               </p>
             )}
           </div>
         </section>
+        )}
 
+        {hp.gallery.visible && (
         <section id="gallery" className="mx-auto max-w-7xl px-4 py-20 sm:px-6 lg:px-8 lg:py-24">
           <SectionHeading
-            eyebrow="Photo gallery"
-            title="Moments from school life"
-            description="Browse photographs selected and published by the school."
+            eyebrow={hp.gallery.eyebrow}
+            title={hp.gallery.title}
+            description={hp.gallery.description}
           />
           {gallery.length ? (
             <>
@@ -522,39 +536,39 @@ export default function SchoolLandingPage() {
           ) : (
             <div className="rounded-2xl border border-dashed border-slate-300 bg-slate-50 p-10 text-center">
               <ImageIcon className="mx-auto h-8 w-8 text-slate-400" aria-hidden="true" />
-              <p className="mt-3 font-medium text-slate-800">No public photographs yet</p>
-              <p className="mt-1 text-sm text-slate-500">Published images from School Details will appear in this gallery.</p>
+              <p className="mt-3 font-medium text-slate-800">{hp.gallery.emptyTitle}</p>
+              <p className="mt-1 text-sm text-slate-500">{hp.gallery.emptyText}</p>
             </div>
           )}
         </section>
+        )}
 
+        {(hp.why.visible || hp.news.visible) && (
         <section className="bg-slate-50">
-          <div className="mx-auto grid max-w-7xl gap-10 px-4 py-20 sm:px-6 lg:grid-cols-2 lg:px-8 lg:py-24">
+          <div className={`mx-auto grid max-w-7xl gap-10 px-4 py-20 sm:px-6 lg:px-8 lg:py-24 ${hp.why.visible && hp.news.visible ? 'lg:grid-cols-2' : ''}`}>
+            {hp.why.visible && (
             <div>
               <SectionHeading
-                eyebrow="Why choose our school?"
-                title="Education with a wider purpose"
-                description="The school’s stated focus brings together academic learning, moral values, sports and creativity."
+                eyebrow={hp.why.eyebrow}
+                title={hp.why.title}
+                description={hp.why.description}
               />
               <div className="grid gap-3 sm:grid-cols-2">
-                {[
-                  ['Academics', 'Supporting learning and knowledge.'],
-                  ['Moral values', 'Making character part of education.'],
-                  ['Sports', 'Including sport in school life.'],
-                  ['Creativity', 'Making room for creative expression.'],
-                ].map(([title, text]) => (
-                  <article key={title} className="rounded-xl border border-slate-200 bg-white p-4">
+                {hp.why.items.map(({ title, text }, index) => (
+                  <article key={`${title}-${index}`} className="rounded-xl border border-slate-200 bg-white p-4">
                     <h3 className="font-semibold text-slate-900">{title}</h3>
                     <p className="mt-1 text-sm leading-6 text-slate-600">{text}</p>
                   </article>
                 ))}
               </div>
             </div>
+            )}
+            {hp.news.visible && (
             <div id="news" className="scroll-mt-24">
               <SectionHeading
-                eyebrow="Latest news"
-                title="Public announcements"
-                description="Only notices explicitly marked for the public website are shown."
+                eyebrow={hp.news.eyebrow}
+                title={hp.news.title}
+                description={hp.news.description}
               />
               {notices.length ? (
                 <div className="space-y-3">
@@ -570,24 +584,29 @@ export default function SchoolLandingPage() {
                 </div>
               ) : (
                 <p className="rounded-xl border border-dashed border-slate-300 bg-white p-6 text-sm text-slate-600">
-                  There are no public announcements at this time.
+                  {hp.news.emptyText}
                 </p>
               )}
             </div>
+            )}
           </div>
         </section>
+        )}
 
+        {hp.contact.visible && (
         <section id="contact" className="mx-auto max-w-7xl px-4 py-20 sm:px-6 lg:px-8 lg:py-24">
           <div className="grid gap-10 rounded-3xl bg-brand-950 p-7 text-white sm:p-10 lg:grid-cols-[1fr_0.8fr] lg:p-14">
             <div>
-              <p className="text-xs font-bold uppercase tracking-[0.2em] text-amber-300">Contact and location</p>
-              <h2 className="mt-3 text-3xl font-semibold tracking-tight sm:text-4xl">Get in touch with the school</h2>
-              <p className="mt-4 max-w-xl text-sm leading-7 text-slate-300">
-                Official contact information is shown below when it has been provided and published by the school.
+              <p className="text-xs font-bold uppercase tracking-[0.2em] text-amber-300">{hp.contact.eyebrow}</p>
+              <h2 className="mt-3 text-3xl font-semibold tracking-tight sm:text-4xl">{hp.contact.title}</h2>
+              <p className="mt-4 max-w-xl whitespace-pre-line text-sm leading-7 text-slate-300">
+                {hp.contact.description}
               </p>
-              <a href={SCHOOL.website} target="_blank" rel="noreferrer" className="mt-6 inline-flex items-center gap-2 text-sm font-semibold text-amber-300 hover:text-amber-200">
-                Visit school website <ArrowUpRight className="h-4 w-4" aria-hidden="true" />
-              </a>
+              {website && (
+                <a href={website} target="_blank" rel="noreferrer" className="mt-6 inline-flex items-center gap-2 text-sm font-semibold text-amber-300 hover:text-amber-200">
+                  {hp.contact.websiteLabel} <ArrowUpRight className="h-4 w-4" aria-hidden="true" />
+                </a>
+              )}
             </div>
             <div className="space-y-3">
               {contact.map(({ icon: Icon, label, value, href }) => (
@@ -595,18 +614,19 @@ export default function SchoolLandingPage() {
                   <Icon className="mt-0.5 h-5 w-5 shrink-0 text-amber-300" aria-hidden="true" />
                   <div>
                     <p className="text-xs font-medium text-slate-400">{label}</p>
-                    {href ? <a href={href} className="mt-1 block break-words text-sm text-white hover:underline">{value}</a> : <p className="mt-1 text-sm text-white">{value}</p>}
+                    {href ? <a href={href} {...(isExternal(href) ? { target: '_blank', rel: 'noreferrer' } : {})} className="mt-1 block break-words text-sm text-white hover:underline">{value}</a> : <p className="mt-1 text-sm text-white">{value}</p>}
                   </div>
                 </div>
               ))}
               {!contact.length && (
                 <p className="rounded-xl border border-dashed border-white/20 p-5 text-sm leading-6 text-slate-300">
-                  Address, phone number and email have not been published.
+                  {hp.contact.emptyText}
                 </p>
               )}
             </div>
           </div>
         </section>
+        )}
       </main>
 
       <footer className="border-t border-slate-200 bg-white">
@@ -619,26 +639,26 @@ export default function SchoolLandingPage() {
                 <p lang="bn" className="text-xs text-slate-500">{bengaliName}</p>
               </div>
             </div>
-            <p className="mt-4 max-w-sm text-sm leading-6 text-slate-600">{SCHOOL.description}</p>
+            <p className="mt-4 max-w-sm whitespace-pre-line text-sm leading-6 text-slate-600">{hp.identity.footerDescription}</p>
           </div>
           <div>
-            <h2 className="text-sm font-semibold text-slate-900">Quick links</h2>
+            <h2 className="text-sm font-semibold text-slate-900">{hp.footer.quickLinksTitle}</h2>
             <div className="mt-3 grid grid-cols-2 gap-x-4 gap-y-2">
-              {NAV_ITEMS.map(([label, id]) => <a key={id} href={`#${id}`} className="text-sm text-slate-600 hover:text-brand-800">{label}</a>)}
+              {NAV_ITEMS.map(([label, target], index) => <a key={`${label}-${index}`} href={navHref(target)} className="text-sm text-slate-600 hover:text-brand-800">{label}</a>)}
             </div>
           </div>
           <div>
-            <h2 className="text-sm font-semibold text-slate-900">School portal</h2>
-            <p className="mt-3 text-sm leading-6 text-slate-600">Students, parents, teachers and administrators can sign in to their existing portal.</p>
+            <h2 className="text-sm font-semibold text-slate-900">{hp.footer.portalTitle}</h2>
+            <p className="mt-3 text-sm leading-6 text-slate-600">{hp.footer.portalText}</p>
             <Link to="/login" className="mt-4 inline-flex items-center gap-2 text-sm font-semibold text-brand-800 hover:text-brand-950">
-              Login to portal <ArrowRight className="h-4 w-4" aria-hidden="true" />
+              {hp.footer.portalLinkLabel} <ArrowRight className="h-4 w-4" aria-hidden="true" />
             </Link>
           </div>
         </div>
         <div className="border-t border-slate-100">
           <div className="mx-auto flex max-w-7xl flex-col gap-2 px-4 py-4 text-xs text-slate-500 sm:flex-row sm:items-center sm:justify-between sm:px-6 lg:px-8">
-            <p>© {new Date().getFullYear()} {schoolName}. All rights reserved.</p>
-            <a href="#home" className="inline-flex items-center gap-1 hover:text-slate-900">Back to top <ArrowDown className="h-3 w-3 rotate-180" aria-hidden="true" /></a>
+            <p>© {new Date().getFullYear()} {schoolName}. {hp.identity.copyright}</p>
+            <a href="#home" className="inline-flex items-center gap-1 hover:text-slate-900">{hp.footer.backToTopLabel} <ArrowDown className="h-3 w-3 rotate-180" aria-hidden="true" /></a>
           </div>
         </div>
       </footer>

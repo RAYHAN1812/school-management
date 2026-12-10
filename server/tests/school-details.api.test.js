@@ -166,6 +166,23 @@ describe('School Details role access', () => {
     expect(response.body.data.mission).toBe('super-admin-permission-test');
   });
 
+  it('lets the Super Admin save homepage content that the public page returns', async () => {
+    const homepage = { hero: { titleLine1: 'Homepage test headline' }, why: { visible: false } };
+    const saved = await api().patch('/api/school-details').set(tokens.SUPER_ADMIN).send({ homepage, published: true });
+    expect(saved.status).toBe(200);
+    expect(saved.body.data.homepage).toEqual(homepage);
+    const school = await prisma.school.findUnique({ where: { id: schoolId }, select: { code: true } });
+    if (school.code === (process.env.PUBLIC_SCHOOL_CODE || 'GIS')) {
+      const publicPage = await api().get('/api/public/school');
+      expect(publicPage.body.data.details.homepage).toEqual(homepage);
+    }
+  });
+
+  it('rejects homepage content that is not an object', async () => {
+    const response = await api().patch('/api/school-details').set(tokens.SUPER_ADMIN).send({ homepage: ['not', 'an', 'object'] });
+    expect(response.status).toBe(400);
+  });
+
   it('allows the Super Admin to delete School Details', async () => {
     const response = await api().delete('/api/school-details').set(tokens.SUPER_ADMIN);
     expect(response.status).toBe(200);

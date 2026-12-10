@@ -1,5 +1,6 @@
 import crypto from 'node:crypto';
 import multer from 'multer';
+import { Prisma } from '@prisma/client';
 import { env } from '../config/env.js';
 import { prisma } from '../config/prisma.js';
 import { ROLES } from '../config/roles.js';
@@ -14,8 +15,9 @@ const PUBLIC_DETAILS_FIELDS = [
   'nameBn', 'logoUrl', 'coverUrl', 'aboutUs', 'introduction', 'history', 'educationalPhilosophy',
   'objectives', 'mission', 'vision', 'coreValues', 'principalMessage', 'academicPrograms',
   'educationLevels', 'teachingApproach', 'academicCalendar', 'examinationInfo', 'achievements',
-  'specialPrograms', 'activities', 'awards',
+  'specialPrograms', 'activities', 'awards', 'homepage',
 ];
+const MAX_HOMEPAGE_BYTES = 200 * 1024;
 const PUBLIC_GALLERY_CATEGORIES = [
   'Campus',
   'Classrooms',
@@ -49,6 +51,12 @@ function isSchoolContentPath(schoolId, imagePath) {
     && /^[0-9a-f-]{36}\.(jpg|png|webp)$/i.test(filename || '');
 }
 
+// Supabase Storage is used when its service-role key is configured; otherwise
+// images are kept in the site_assets table so uploads still work.
+function hasStorage() {
+  return Boolean(env.SUPABASE_URL && env.SUPABASE_SERVICE_ROLE_KEY);
+}
+
 function storageConfig() {
   if (!env.SUPABASE_URL || !env.SUPABASE_SERVICE_ROLE_KEY) {
     throw AppError.serviceUnavailable('SUPABASE_NOT_CONFIGURED', 'Supabase Storage is not configured on the server');
@@ -57,15 +65,32 @@ function storageConfig() {
 }
 
 async function fetchSchoolContentImage(imagePath) {
-  const { url, key } = storageConfig();
-  const response = await fetch(`${url}/storage/v1/object/school-content/${encodeURI(imagePath)}`, {
-    headers: { apikey: key, Authorization: `Bearer ${key}` },
-  });
-  if (!response.ok) throw AppError.notFound('SCHOOL_IMAGE_NOT_FOUND', 'School image not found');
-  return {
-    buffer: Buffer.from(await response.arrayBuffer()),
-    contentType: response.headers.get('content-type') || 'image/jpeg',
-  };
+  if (hasStorage()) {
+    const { url, key } = storageConfig();
+    const response = await fetch(`${url}/storage/v1/object/school-content/${encodeURI(imagePath)}`, {
+      headers: { apikey: key, Authorization: `Bearer ${key}` },
+    });
+    if (response.ok) {
+      return {
+        buffer: Buffer.from(await response.arrayBuffer()),
+        contentType: response.headers.get('content-type') || 'image/jpeg',
+      };
+    }
+  }
+  const asset = await prisma.siteAsset.findUnique({ where: { path: imagePath } });
+  if (!asset) throw AppError.notFound('SCHOOL_IMAGE_NOT_FOUND', 'School image not found');
+  return { buffer: Buffer.from(asset.data), contentType: asset.contentType };
+}
+
+function normalizeHomepage(value) {
+  if (value === null) return Prisma.DbNull;
+  if (typeof value !== 'object' || Array.isArray(value)) {
+    throw AppError.badRequest('INVALID_HOMEPAGE', 'Homepage content must be an object');
+  }
+  if (Buffer.byteLength(JSON.stringify(value)) > MAX_HOMEPAGE_BYTES) {
+    throw AppError.badRequest('HOMEPAGE_TOO_LARGE', 'Homepage content is too large');
+  }
+  return value;
 }
 
 export async function getPublicSchoolPage() {
@@ -255,9 +280,10 @@ export async function updateSchoolDetails(schoolId, actor, data) {
     'nameBn', 'logoUrl', 'coverUrl', 'aboutUs', 'introduction', 'history', 'educationalPhilosophy',
     'objectives', 'mission', 'vision', 'coreValues', 'principalMessage', 'academicPrograms',
     'educationLevels', 'teachingApproach', 'academicCalendar', 'examinationInfo', 'achievements',
-    'specialPrograms', 'activities', 'awards', 'published',
+    'specialPrograms', 'activities', 'awards', 'homepage', 'published',
   ]);
   const update = Object.fromEntries(Object.entries(data).filter(([key]) => allowed.has(key)));
+  if ('homepage' in update) update.homepage = normalizeHomepage(update.homepage);
   return prisma.schoolDetails.upsert({
     where: { schoolId },
     update,
@@ -276,10 +302,14 @@ export async function uploadSchoolContent(schoolId, actor, file, category) {
   if (!file) throw AppError.badRequest('SCHOOL_IMAGE_REQUIRED', 'Choose an image to upload');
   if (!isValidImage(file)) throw AppError.badRequest('INVALID_SCHOOL_IMAGE', 'Only JPG, PNG and WebP images are supported');
   if (file.size > 5 * 1024 * 1024) throw AppError.badRequest('SCHOOL_IMAGE_TOO_LARGE', 'School image must be 5 MB or smaller');
-  await ensureBucket();
-  const { url, key } = storageConfig();
   const safeCategory = String(category || 'general').replace(/[^a-z0-9_-]/gi, '-').slice(0, 40);
   const path = `schools/${schoolId}/${safeCategory}/${crypto.randomUUID()}.${MIME_EXT[file.mimetype]}`;
+  if (!hasStorage()) {
+    await prisma.siteAsset.create({ data: { schoolId, path, contentType: file.mimetype, data: file.buffer } });
+    return { imageUrl: path };
+  }
+  await ensureBucket();
+  const { url, key } = storageConfig();
   const response = await fetch(`${url}/storage/v1/object/school-content/${path}`, {
     method: 'POST',
     headers: { apikey: key, Authorization: `Bearer ${key}`, 'Content-Type': file.mimetype, 'x-upsert': 'true' },
@@ -366,6 +396,9 @@ export async function deleteGalleryImage(schoolId, actor, id) {
   const image = await prisma.schoolGalleryImage.findFirst({ where: { id, schoolId } });
   if (!image) throw AppError.notFound('GALLERY_IMAGE_NOT_FOUND', 'Gallery image not found');
   if (isSchoolContentPath(schoolId, image.imageUrl)) {
+    await prisma.siteAsset.deleteMany({ where: { schoolId, path: image.imageUrl } });
+  }
+  if (hasStorage() && isSchoolContentPath(schoolId, image.imageUrl)) {
     const { url, key } = storageConfig();
     const response = await fetch(`${url}/storage/v1/object/school-content/${encodeURI(image.imageUrl)}`, {
       method: 'DELETE',

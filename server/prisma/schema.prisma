@@ -229,6 +229,8 @@ model SchoolDetails {
   specialPrograms    String?
   activities         Json?
   awards             Json?
+  // Editable homepage text, section visibility and lists (see client/src/config/homepage.js).
+  homepage           Json?
   published          Boolean  @default(false)
   createdAt          DateTime @default(now())
   updatedAt          DateTime @updatedAt
@@ -1104,4 +1106,17 @@ model UploadedFile {
 
   @@index([schoolId, uploaderId])
   @@map("uploaded_files")
+}
+
+// Fallback storage for school-content images when Supabase Storage is not configured.
+model SiteAsset {
+  id          String   @id @default(cuid())
+  schoolId    String
+  path        String   @unique
+  contentType String
+  data        Bytes
+  createdAt   DateTime @default(now())
+
+  @@index([schoolId])
+  @@map("site_assets")
 }
