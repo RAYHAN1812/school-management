@@ -2,6 +2,7 @@
   "name": "school-management-system",
   "version": "0.1.0",
   "private": true,
+  "type": "module",
   "description": "Ratonpur Central School \u2014 full-stack School ERP (React + Express + PostgreSQL)",
   "workspaces": [
     "server",
