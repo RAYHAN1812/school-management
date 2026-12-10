@@ -3,7 +3,7 @@
 A full-stack, multi-school School ERP. It has a React + Tailwind front end, a Node/Express REST API and PostgreSQL through Prisma. It covers admissions and people, academic structure, attendance, timetables, exams and report cards, fees and payments, homework, notices, library and transport, plus role-specific portals, dashboards and exportable reports.
 
 > **Status:** all 10 phases are built; 239 automated API tests pass.
-> It is **not deployed yet**: the deployment configuration is ready ([Deployment](#deployment)), but there are no live URLs.
+> Deploys to Vercel and Netlify with a Supabase database: see [Deployment](#deployment).
 
 **Contents:** [Features](#features) · [Tech stack](#tech-stack) · [Getting started](#getting-started) · [Environment variables](#environment-variables) · [Database](#database) · [API](#api) · [Roles](#user-roles-and-permissions) · [Demo accounts](#demo-accounts) · [Testing](#testing) · [Deployment](#deployment) · [Bonus features](#bonus-features) · [Known limitations](#known-limitations) · [AI disclosure](#ai-tool-usage-disclosure)
 
@@ -215,25 +215,31 @@ CI (`.github/workflows/ci.yml`) runs the tests and the client build on every pus
 
 ## Deployment
 
-Recommended free-tier setup: **Neon** (PostgreSQL) + **Render** (API) + **Vercel** (client).
+Database and file storage are on **Supabase**; the app (static client + Express API as a serverless function) deploys to **Vercel** and/or **Netlify** straight from this repo. Both hosts serve the API on the same origin under `/api`, so the httpOnly auth cookie stays first-party.
 
-1. **Database (Neon):** create a project and copy the pooled connection string (with `?sslmode=require`).
-2. **API (Render):** use **New → Blueprint** with this repository; `render.yaml` defines the service.
-   - Root directory: `server`.
-   - Every deploy runs `prisma migrate deploy`.
-   - `/api/health` is the health check.
-   - `JWT_SECRET` is generated automatically.
-   - In the dashboard, set `DATABASE_URL`, `CLIENT_URL` (your Vercel URL) and `API_PUBLIC_URL` (your Render URL).
-   - Do not seed demo data in production. For a separate demo database, set a private `DEMO_PASSWORD` before running `node prisma/seed.js`.
-3. **Client (Vercel):** import the repository with root directory `client`.
-   - First edit `client/vercel.json` and replace `YOUR-RENDER-SERVICE` with your Render hostname.
-   - Vercel then proxies `/api/*` to Render. The auth cookie stays first-party, so no CORS or third-party-cookie setup is needed.
-   - `vercel.json` also sets security headers and a Content-Security-Policy.
-4. **Online payments (optional):** add the SSLCommerz sandbox store ID and password on Render.
+| Piece | Where | Config |
+| --- | --- | --- |
+| PostgreSQL + Storage | Supabase project `sjhxmvmobrlojexybdpi` | `server/prisma/migrations` (incl. RLS lock-down) |
+| Client + API | Vercel | `vercel.json`, `api/index.js` |
+| Client + API | Netlify | `netlify.toml`, `netlify/functions/api.js` |
 
-**Alternative:** run `docker compose up --build` on any VM, behind an HTTPS reverse proxy, with `COOKIE_SECURE=true`.
+**Environment variables** (set in both Vercel and Netlify unless noted):
 
-**Live links:** not deployed yet. Add the Vercel and Render URLs here once deployed.
+| Variable | Value |
+| --- | --- |
+| `DATABASE_URL` | Supabase **Transaction pooler** string (port 6543) + `?pgbouncer=true&connection_limit=1` |
+| `DIRECT_URL` | Supabase **Session pooler** string (port 5432). Vercel only: migrations run during the Vercel build |
+| `JWT_SECRET` | 32+ random characters (`openssl rand -hex 32`) |
+| `NODE_ENV` | `production` |
+| `COOKIE_SECURE` | `true` |
+| `CLIENT_URL` | The site's own URL, e.g. `https://your-site.vercel.app` |
+| `SUPABASE_URL` | `https://sjhxmvmobrlojexybdpi.supabase.co` |
+| `SUPABASE_SERVICE_ROLE_KEY` | Supabase secret/service-role key (server only) |
+| `DEMO_PASSWORD` | Optional, Vercel only: seeds the demo accounts on deploy |
+
+Deploy Vercel first (it applies migrations), then Netlify. Uploaded homework/notice attachments are written to `/tmp` on serverless hosts and do not persist between invocations; profile photos and school content use Supabase Storage and do persist.
+
+The Docker Compose setup and `render.yaml` still work for a long-running server.
 
 ## Bonus features
 

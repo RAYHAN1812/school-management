@@ -31,7 +31,7 @@ jobs:
       - run: npm ci
       - run: npx prisma generate
         working-directory: server
-      - name: API tests (221)
+      - name: API tests
         run: npm test
       - name: Client build
         run: npm run build

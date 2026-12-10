@@ -25,7 +25,10 @@ const schema = z.object({
     .optional()
     .transform((v) => v !== 'false'),
   // Folder for uploaded files (assignment attachments, notices, photos)
-  UPLOAD_DIR: z.string().default('src/uploads'),
+  // Serverless hosts (Vercel, Netlify) only allow writes under /tmp.
+  UPLOAD_DIR: z
+    .string()
+    .default(process.env.VERCEL || process.env.NETLIFY || process.env.AWS_LAMBDA_FUNCTION_NAME ? '/tmp/uploads' : 'src/uploads'),
   SUPABASE_URL: z.string().url().optional().or(z.literal('').transform(() => undefined)),
   SUPABASE_PUBLISHABLE_KEY: z.string().optional(),
   SUPABASE_SERVICE_ROLE_KEY: z.string().optional(),
