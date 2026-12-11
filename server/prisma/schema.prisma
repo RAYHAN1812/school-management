@@ -1120,3 +1120,27 @@ model SiteAsset {
   @@index([schoolId])
   @@map("site_assets")
 }
+
+// Online admission applications submitted from the public homepage.
+model AdmissionApplication {
+  id             String    @id @default(cuid())
+  schoolId       String
+  studentName    String
+  dateOfBirth    DateTime? @db.Date
+  gender         String?
+  classApplied   String
+  previousSchool String?
+  guardianName   String
+  relationship   String?
+  guardianPhone  String
+  guardianEmail  String?
+  address        String?
+  message        String?
+  status         String    @default("NEW") // NEW | CONTACTED | ACCEPTED | REJECTED
+  notes          String?
+  createdAt      DateTime  @default(now())
+  updatedAt      DateTime  @updatedAt
+
+  @@index([schoolId, status, createdAt])
+  @@map("admission_applications")
+}

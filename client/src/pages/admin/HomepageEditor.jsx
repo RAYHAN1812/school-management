@@ -146,6 +146,38 @@ const GROUPS = [
     ],
   },
   {
+    key: 'admission',
+    title: 'Admission form',
+    description: 'The online application form. Submitted applications appear under Admissions in the sidebar.',
+    toggle: true,
+    checks: [['open', 'Accept online applications', 'When off, the section shows the “closed” message instead of the form.']],
+    fields: [
+      ['eyebrow', 'Small heading'],
+      ['title', 'Section title'],
+      ['description', 'Section description', 'textarea'],
+      ['submitLabel', 'Submit button label'],
+      ['successTitle', 'Heading after submitting'],
+      ['successText', 'Message after submitting', 'textarea'],
+      ['closedText', 'Message when applications are closed', 'textarea'],
+    ],
+    lists: [
+      {
+        key: 'highlights',
+        label: 'Points shown beside the form',
+        itemName: 'point',
+        blank: { text: '' },
+        fields: [['text', 'Text', 'textarea']],
+      },
+      {
+        key: 'classes',
+        label: 'Classes parents can apply for',
+        itemName: 'class',
+        blank: { name: '' },
+        fields: [['name', 'Class name']],
+      },
+    ],
+  },
+  {
     key: 'contact',
     title: 'Contact section',
     description: 'Leave address, phone or email empty to use the values from the school record.',
@@ -364,6 +396,15 @@ export default function HomepageEditor({ details, onSaved }) {
                   onChange={(value) => setGroupValue(group.key, 'visible', value)}
                 />
               )}
+              {group.checks?.map(([key, label, description]) => (
+                <CheckboxField
+                  key={key}
+                  label={label}
+                  description={description}
+                  checked={Boolean(values[key])}
+                  onChange={(value) => setGroupValue(group.key, key, value)}
+                />
+              ))}
               {group.fields && (
                 <div className="grid gap-4 sm:grid-cols-2">
                   {group.fields.map((field) => (
@@ -373,13 +414,14 @@ export default function HomepageEditor({ details, onSaved }) {
                   ))}
                 </div>
               )}
-              {group.list && (
+              {[...(group.list ? [group.list] : []), ...(group.lists ?? [])].map((list) => (
                 <ListEditor
-                  list={group.list}
-                  items={values[group.list.key] ?? []}
-                  onChange={(items) => setGroupValue(group.key, group.list.key, items)}
+                  key={list.key}
+                  list={list}
+                  items={values[list.key] ?? []}
+                  onChange={(items) => setGroupValue(group.key, list.key, items)}
                 />
-              )}
+              ))}
             </div>
           </details>
         );

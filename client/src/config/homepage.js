@@ -16,6 +16,7 @@ export const DEFAULT_HOMEPAGE = {
       { label: 'Activities', target: 'activities' },
       { label: 'Achievements', target: 'achievements' },
       { label: 'Gallery', target: 'gallery' },
+      { label: 'Admission', target: 'admission' },
       { label: 'Contact', target: 'contact' },
     ],
     homeLabel: 'Home',
@@ -104,6 +105,28 @@ export const DEFAULT_HOMEPAGE = {
     description: 'Only notices explicitly marked for the public website are shown.',
     emptyText: 'There are no public announcements at this time.',
   },
+  admission: {
+    visible: true,
+    open: true,
+    eyebrow: 'Admission',
+    title: 'Apply for admission',
+    description:
+      'Fill in the form and the school office will contact you about the next steps, documents and admission test dates.',
+    highlights: [
+      { text: 'Admission open from Play Group to Class 9' },
+      { text: 'The office will call you within a few working days' },
+      { text: 'Bring the birth certificate and recent photographs when you visit' },
+    ],
+    classes: [
+      { name: 'Play Group' }, { name: 'Nursery' }, { name: 'KG' },
+      { name: 'Class 1' }, { name: 'Class 2' }, { name: 'Class 3' }, { name: 'Class 4' }, { name: 'Class 5' },
+      { name: 'Class 6' }, { name: 'Class 7' }, { name: 'Class 8' }, { name: 'Class 9' }, { name: 'Class 10' },
+    ],
+    submitLabel: 'Submit application',
+    successTitle: 'Application received',
+    successText: 'Thank you. The school office will contact you soon. Please keep your reference number.',
+    closedText: 'Online applications are closed at the moment. Please contact the school office for admission information.',
+  },
   contact: {
     visible: true,
     eyebrow: 'Contact and location',
@@ -155,5 +178,6 @@ export const HOMEPAGE_TARGETS = [
   ['achievements', 'Achievements'],
   ['gallery', 'Gallery'],
   ['news', 'News'],
+  ['admission', 'Admission form'],
   ['contact', 'Contact'],
 ];

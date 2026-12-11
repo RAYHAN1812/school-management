@@ -30,6 +30,7 @@ const ReportsPage = lazy(() => import('../pages/reports/ReportsPage'));
 const ChangePasswordPage = lazy(() => import('../pages/auth/ChangePasswordPage'));
 const ProfilePage = lazy(() => import('../pages/auth/ProfilePage'));
 const SchoolDetailsPage = lazy(() => import('../pages/admin/SchoolDetailsPage'));
+const AdmissionsPage = lazy(() => import('../pages/admin/AdmissionsPage'));
 const ForgotPasswordPage = lazy(() => import('../pages/auth/ForgotPasswordPage'));
 const ResetPasswordPage = lazy(() => import('../pages/auth/ResetPasswordPage'));
 const AcademicsPage = lazy(() => import('../pages/academics/AcademicsPage'));
@@ -69,6 +70,7 @@ export default function AppRoutes() {
               <Route path="/admin" element={<AdminDashboard />} />
               <Route path="/admin/users" element={<UsersPage />} />
               <Route path="/admin/audit-logs" element={<AuditLogPage />} />
+              <Route path="/admin/admissions" element={<AdmissionsPage />} />
               <Route path="/admin/academics" element={<AcademicsPage />} />
               <Route path="/admin/classes/:id" element={<ClassDetailPage />} />
               <Route path="/admin/students" element={<StudentsPage />} />

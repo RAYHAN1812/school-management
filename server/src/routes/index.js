@@ -5,7 +5,8 @@ import * as auth from '../controllers/auth.controller.js';
 import * as misc from '../controllers/misc.controller.js';
 import * as users from '../controllers/user.controller.js';
 import { authenticate, authorize } from '../middleware/auth.js';
-import { loginLimiter, passwordResetLimiter } from '../middleware/rateLimiters.js';
+import { admissionLimiter, loginLimiter, passwordResetLimiter } from '../middleware/rateLimiters.js';
+import * as admissions from '../services/admission.service.js';
 import { validate } from '../middleware/validate.js';
 import { requireSchool } from '../middleware/school.js';
 import * as schoolDetails from '../services/school-details.service.js';
@@ -47,6 +48,21 @@ router.get('/public/school/image/:path(*)', h(async (req, res) => {
   res.setHeader('Cache-Control', 'no-store');
   return res.send(image.buffer);
 }));
+
+// ── Online admissions ─────────────────────────────────
+router.post('/public/admissions', admissionLimiter, validate({ body: admissions.admissionApplicationSchema }), h(async (req, res) =>
+  created(res, await admissions.submitApplication(req.body)),
+));
+router.get('/admissions', authenticate, authorize(...ADMIN_ROLES), requireSchool, validate({ query: admissions.listAdmissionsQuerySchema }), h(async (req, res) => {
+  const { items, meta } = await admissions.listApplications(req.schoolId, req.query);
+  return ok(res, items, { meta });
+}));
+router.patch('/admissions/:id', authenticate, authorize(...ADMIN_ROLES), requireSchool, validate({ body: admissions.updateAdmissionSchema }), h(async (req, res) =>
+  ok(res, await admissions.updateApplication(req.schoolId, req.params.id, req.body)),
+));
+router.delete('/admissions/:id', authenticate, authorize(...ADMIN_ROLES), requireSchool, h(async (req, res) =>
+  ok(res, await admissions.deleteApplication(req.schoolId, req.params.id)),
+));
 
 // ── Auth ──────────────────────────────────────────────
 router.post('/auth/login', loginLimiter, validate({ body: loginSchema }), h(auth.login));

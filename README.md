@@ -219,6 +219,12 @@ Sign in as the **Super Admin** and open **Homepage editor** in the sidebar (Scho
 
 Longer content stays in the other School Details tabs (About, Academic Information, Activities & Events, Awards), with the logo, cover photo and gallery in the panels on that page. Nothing is shown publicly until **Published** is ticked. Uploaded images go to Supabase Storage when `SUPABASE_SERVICE_ROLE_KEY` is set; otherwise they are stored in the database (`site_assets` table), so uploads work either way.
 
+## Online admissions
+
+The homepage has an **Admission** section with an application form (student, class, date of birth, previous school, guardian name, phone, email, address and a message). Applications are stored in the `admission_applications` table and appear under **Admissions** in the admin sidebar, for both the Super Admin and the School Admin. There you can search, filter by status (New, Contacted, Accepted, Not admitted), add office notes and delete applications.
+
+The form's text, the side points, the list of classes and an **Accept online applications** switch are edited in **Homepage editor → Admission form**. The public endpoint is rate-limited (5 submissions per hour per visitor) and has a hidden field that silently drops bot submissions.
+
 ## Deployment
 
 Database and file storage are on **Supabase**; the app (static client + Express API as a serverless function) deploys to **Vercel** and/or **Netlify** straight from this repo. Both hosts serve the API on the same origin under `/api`, so the httpOnly auth cookie stays first-party.

@@ -22,6 +22,7 @@ import { Link } from 'react-router-dom';
 import { SCHOOL } from '../../config/school';
 import { mergeHomepage } from '../../config/homepage';
 import { publicSchoolImageUrl, publicSchoolService } from '../../services/public-school.service';
+import AdmissionSection from './AdmissionSection';
 
 // A nav target is a section id on this page, or a full URL / app path.
 function navHref(target) {
@@ -592,6 +593,8 @@ export default function SchoolLandingPage() {
           </div>
         </section>
         )}
+
+        {hp.admission.visible && <AdmissionSection content={hp.admission} SectionHeading={SectionHeading} />}
 
         {hp.contact.visible && (
         <section id="contact" className="mx-auto max-w-7xl px-4 py-20 sm:px-6 lg:px-8 lg:py-24">

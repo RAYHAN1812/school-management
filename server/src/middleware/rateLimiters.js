@@ -34,3 +34,13 @@ export const apiLimiter = rateLimit({
   skip: () => env.isTest,
   message: limited('Too many requests. Please slow down.'),
 });
+
+// Public admission form: a handful of submissions per visitor per hour.
+export const admissionLimiter = rateLimit({
+  windowMs: 60 * 60 * 1000,
+  limit: 5,
+  standardHeaders: 'draft-7',
+  legacyHeaders: false,
+  skip: () => env.isTest,
+  message: limited('Too many applications from this connection. Please try again later or contact the school.'),
+});

@@ -4,6 +4,7 @@ import {
   CalendarCheck,
   CalendarDays,
   ClipboardList,
+  ClipboardPen,
   FileBarChart,
   GraduationCap,
   LayoutDashboard,
@@ -24,6 +25,7 @@ const ADMIN_NAV = [
   {
     section: 'People',
     items: [
+      { to: '/admin/admissions', label: 'Admissions', icon: ClipboardPen },
       { to: '/admin/students', label: 'Students', icon: GraduationCap },
       { to: '/admin/teachers', label: 'Teachers & staff', icon: Users },
       { to: '/admin/users', label: 'User accounts', icon: UserCog },
